@@ -1,1 +1,15 @@
+# JMeter results
+*.jtl
 
+# Taurus generated artifacts
+artifacts/
+
+# Reports
+reports/*
+
+# Python
+__pycache__/
+*.pyc
+
+# Local secrets
+.env
