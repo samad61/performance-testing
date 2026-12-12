@@ -1,4 +1,3 @@
-
 name: AWS QA Performance Testing
 
 on:
@@ -90,13 +89,39 @@ jobs:
         run: |
           set -euo pipefail
 
-          echo "Preparing output directories..."
+          echo "======================================"
+          echo "Preparing performance test directories"
+          echo "======================================"
 
-          mkdir -p artifacts reports
+          echo "Current directory:"
+          pwd
 
+          echo "Checking mkdir command:"
+          type -a mkdir
+
+          echo "Checking existing directories:"
+          ls -ld artifacts reports 2>/dev/null || true
+
+          # Verify paths are directories or do not exist
+          for dir in artifacts reports; do
+            if [ -e "$dir" ] && [ ! -d "$dir" ]; then
+              echo "ERROR: $dir exists but is not a directory."
+              exit 1
+            fi
+          done
+
+          # Create output directories
+          echo "Creating output directories..."
+
+          /usr/bin/mkdir -p -- artifacts reports
+
+          # Verify directories
           test -d artifacts
           test -d reports
 
+          echo "Output directories ready."
+
+          # Validate selected CSV column
           if [ -z "$SELECTED_COLUMN" ]; then
             echo "ERROR: Selected CSV column is empty."
             exit 1
@@ -104,6 +129,12 @@ jobs:
 
           echo "Selected CSV column: $SELECTED_COLUMN"
 
+          # Verify Taurus installation
+          echo "Checking Taurus installation..."
+
+          "$HOME/taurus-venv/bin/bzt" --help > /dev/null
+
+          # Run performance test
           echo "Starting Taurus performance test..."
 
           "$HOME/taurus-venv/bin/bzt" config/test-config.yml \
