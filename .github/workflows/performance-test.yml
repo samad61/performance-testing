@@ -38,14 +38,23 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y default-jdk jmeter
-          python3 -m pip install bzt
+
+          python3 -m venv "$HOME/taurus-venv"
+          "$HOME/taurus-venv/bin/pip" install --upgrade pip
+          "$HOME/taurus-venv/bin/pip" install bzt
 
       # 4. Run Taurus performance test
       - name: Run Taurus Performance Test
         run: |
-          mkdir -p artifacts reports
+          # Create directories only if they do not exist
+          [ -d artifacts ] || mkdir artifacts
+          [ -d reports ] || mkdir reports
 
-          bzt config/test-config.yml \
+          # Verify Taurus is available
+          "$HOME/taurus-venv/bin/bzt" --help > /dev/null
+
+          # Run Taurus performance test
+          "$HOME/taurus-venv/bin/bzt" config/test-config.yml \
             -o modules.jmeter.properties.username_column=Rafique1 \
             -o modules.jmeter.properties.PASSWORD=""
 
@@ -66,9 +75,12 @@ jobs:
 
           git add data/column-state.json
 
-          git commit -m "Update used performance test column" || true
-
-          git push
+          if ! git diff --cached --quiet; then
+            git commit -m "Update used performance test column"
+            git push
+          else
+            echo "No column-state changes to commit."
+          fi
 
       # 7. Upload performance test reports
       - name: Upload Performance Reports
@@ -81,3 +93,4 @@ jobs:
             reports/
           if-no-files-found: ignore
           retention-days: 30
+```
