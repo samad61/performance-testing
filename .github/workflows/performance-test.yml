@@ -1,3 +1,4 @@
+```yaml
 name: Automated Performance Testing
 
 on:
@@ -46,14 +47,13 @@ jobs:
       # 4. Run Taurus performance test
       - name: Run Taurus Performance Test
         run: |
-          # Create directories only if they do not exist
-          [ -d artifacts ] || mkdir artifacts
-          [ -d reports ] || mkdir reports
+          # Create directories if they do not exist
+          mkdir -p artifacts reports
 
-          # Verify Taurus is available
+          # Verify Taurus installation
           "$HOME/taurus-venv/bin/bzt" --help > /dev/null
 
-          # Run Taurus performance test
+          # Execute Taurus performance test
           "$HOME/taurus-venv/bin/bzt" config/test-config.yml \
             -o modules.jmeter.properties.username_column=Rafique1 \
             -o modules.jmeter.properties.PASSWORD=""
