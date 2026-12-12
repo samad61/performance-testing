@@ -22,7 +22,6 @@ jobs:
       contents: write
 
     steps:
-
       # 1. Checkout repository
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -40,12 +39,22 @@ jobs:
 
           python3 scripts/select-column.py
 
-          if [ -z "${{ steps.select.outputs.column }}" ]; then
-            echo "ERROR: No CSV column was selected."
+          echo "Checking selected column..."
+
+          if ! grep -q '^column=' "$GITHUB_OUTPUT"; then
+            echo "ERROR: Column output was not generated."
             exit 1
           fi
 
-          echo "Selected column: ${{ steps.select.outputs.column }}"
+          SELECTED_COLUMN=$(grep '^column=' "$GITHUB_OUTPUT" | tail -n 1 | cut -d '=' -f 2-)
+
+          if [ -z "$SELECTED_COLUMN" ]; then
+            echo "ERROR: Selected column is empty."
+            exit 1
+          fi
+
+          echo "Selected column: $SELECTED_COLUMN"
+          echo "Column selection completed successfully."
 
       # 3. Install Java, JMeter, and Taurus
       - name: Install Dependencies
@@ -87,6 +96,11 @@ jobs:
 
           test -d artifacts
           test -d reports
+
+          if [ -z "$SELECTED_COLUMN" ]; then
+            echo "ERROR: Selected CSV column is empty."
+            exit 1
+          fi
 
           echo "Selected CSV column: $SELECTED_COLUMN"
 
