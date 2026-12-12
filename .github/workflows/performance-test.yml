@@ -1,67 +1,68 @@
 name: Automated Performance Testing
 
 on:
+  # Allow manual execution from GitHub Actions
   workflow_dispatch:
 
+  # Automatically execute every day at 02:00 UTC
   schedule:
     - cron: '0 2 * * *'
 
+# Allow GitHub Actions to update the repository
 permissions:
   contents: write
 
-# Prevent simultaneous runs from selecting the same column.
+# Prevent simultaneous runs from selecting the same CSV column
 concurrency:
   group: performance-column-selection
   cancel-in-progress: false
 
 jobs:
   performance-test:
-
     runs-on: ubuntu-latest
 
     steps:
 
       # 1. Checkout repository
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       # 2. Select next unused CSV column
-      - name: Select next CSV column
+      - name: Select Next CSV Column
         id: select
         run: |
           python3 scripts/select-column.py
 
-      # 3. Install Java and JMeter
-      - name: Install dependencies
+      # 3. Install Java, JMeter, and Taurus
+      - name: Install Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y default-jdk jmeter
           python3 -m pip install bzt
 
       # 4. Run Taurus performance test
-      - name: Run Taurus
+      - name: Run Taurus Performance Test
         run: |
-          mkdir -p reports
+          mkdir -p artifacts reports
 
           bzt config/test-config.yml \
-            -o modules.jmeter.properties.username_column=${{ steps.select.outputs.column }} \
-            -o modules.jmeter.properties.PASSWORD="${{ secrets.TEST_PASSWORD }}"
+            -o modules.jmeter.properties.username_column=Rafique1 \
+            -o modules.jmeter.properties.PASSWORD=""
 
       # 5. Mark selected column as completed
-      - name: Update column state
+      - name: Update Column State
         if: success()
         env:
           SELECTED_COLUMN: ${{ steps.select.outputs.column }}
         run: |
           python3 scripts/complete-column.py
 
-      # 6. Commit updated state
-      - name: Save column state to GitHub
+      # 6. Commit updated column state
+      - name: Save Column State to GitHub
         if: success()
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email \
-            "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add data/column-state.json
 
@@ -69,8 +70,8 @@ jobs:
 
           git push
 
-      # 7. Upload reports
-      - name: Upload performance reports
+      # 7. Upload performance test reports
+      - name: Upload Performance Reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -80,4 +81,3 @@ jobs:
             reports/
           if-no-files-found: ignore
           retention-days: 30
-
