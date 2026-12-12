@@ -1,74 +1,125 @@
-name: Automated Performance Testing
+
+name: AWS QA Performance Testing
 
 on:
-  # Allow manual execution from GitHub Actions
+  push:
+    branches:
+      - main
+
   workflow_dispatch:
-
-  # Automatically execute every day at 02:00 UTC
-  schedule:
-    - cron: '0 2 * * *'
-
-# Allow GitHub Actions to update the repository
-permissions:
-  contents: write
 
 # Prevent simultaneous runs from selecting the same CSV column
 concurrency:
-  group: performance-column-selection
+  group: aws-qa-performance-testing
   cancel-in-progress: false
 
 jobs:
   performance-test:
+    name: AWS QA Performance Test
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
 
     steps:
 
       # 1. Checkout repository
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # 2. Select next unused CSV column
       - name: Select Next CSV Column
         id: select
+        shell: bash
         run: |
+          set -euo pipefail
+
+          echo "Selecting next unused CSV column..."
+
           python3 scripts/select-column.py
+
+          if [ -z "${{ steps.select.outputs.column }}" ]; then
+            echo "ERROR: No CSV column was selected."
+            exit 1
+          fi
+
+          echo "Selected column: ${{ steps.select.outputs.column }}"
 
       # 3. Install Java, JMeter, and Taurus
       - name: Install Dependencies
+        shell: bash
         run: |
+          set -euo pipefail
+
+          echo "Updating package lists..."
           sudo apt-get update
+
+          echo "Installing Java and JMeter..."
           sudo apt-get install -y default-jdk jmeter
 
+          echo "Creating Taurus virtual environment..."
           python3 -m venv "$HOME/taurus-venv"
+
+          echo "Installing Taurus..."
           "$HOME/taurus-venv/bin/pip" install --upgrade pip
           "$HOME/taurus-venv/bin/pip" install bzt
 
-      # 4. Run Taurus performance test
-      - name: Run Taurus Performance Test
-        run: |
-          # Create directories if they do not exist
-          mkdir -p artifacts reports
-
-          # Verify Taurus installation
+          echo "Verifying installations..."
+          java -version
+          jmeter --version
           "$HOME/taurus-venv/bin/bzt" --help > /dev/null
 
-          # Execute Taurus performance test
+          echo "Dependencies installed successfully."
+
+      # 4. Run Taurus performance test
+      - name: Run Taurus Performance Test
+        shell: bash
+        env:
+          SELECTED_COLUMN: ${{ steps.select.outputs.column }}
+        run: |
+          set -euo pipefail
+
+          echo "Preparing output directories..."
+
+          mkdir -p artifacts reports
+
+          test -d artifacts
+          test -d reports
+
+          echo "Selected CSV column: $SELECTED_COLUMN"
+
+          echo "Starting Taurus performance test..."
+
           "$HOME/taurus-venv/bin/bzt" config/test-config.yml \
-            -o modules.jmeter.properties.username_column=Rafique1 \
+            -o modules.jmeter.properties.username_column="$SELECTED_COLUMN" \
             -o modules.jmeter.properties.PASSWORD=""
+
+          echo "Taurus performance test completed successfully."
 
       # 5. Mark selected column as completed
       - name: Update Column State
         if: success()
         env:
           SELECTED_COLUMN: ${{ steps.select.outputs.column }}
+        shell: bash
         run: |
+          set -euo pipefail
+
+          echo "Updating completed column state..."
+
           python3 scripts/complete-column.py
+
+          echo "Column state updated successfully."
 
       # 6. Commit updated column state
       - name: Save Column State to GitHub
         if: success()
+        shell: bash
         run: |
+          set -euo pipefail
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
@@ -77,6 +128,8 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "Update used performance test column"
             git push
+
+            echo "Column state committed and pushed successfully."
           else
             echo "No column-state changes to commit."
           fi
@@ -92,4 +145,3 @@ jobs:
             reports/
           if-no-files-found: ignore
           retention-days: 30
-
