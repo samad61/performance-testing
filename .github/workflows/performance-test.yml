@@ -96,16 +96,24 @@ jobs:
           echo "Current directory:"
           pwd
 
-          echo "Checking mkdir command:"
-          type -a mkdir
-
-          echo "Checking existing directories:"
+          echo "Checking existing paths..."
           ls -ld artifacts reports 2>/dev/null || true
 
-          # Verify paths are directories or do not exist
+          # Remove conflicting regular files
+          if [ -f reports ]; then
+            echo "Removing conflicting reports file..."
+            rm -f reports
+          fi
+
+          if [ -f artifacts ]; then
+            echo "Removing conflicting artifacts file..."
+            rm -f artifacts
+          fi
+
+          # Reject other conflicting filesystem objects
           for dir in artifacts reports; do
             if [ -e "$dir" ] && [ ! -d "$dir" ]; then
-              echo "ERROR: $dir exists but is not a directory."
+              echo "ERROR: $dir exists and is not a directory."
               exit 1
             fi
           done
