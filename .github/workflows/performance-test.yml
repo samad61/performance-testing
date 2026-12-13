@@ -83,6 +83,7 @@ jobs:
 
       # 4. Run Taurus performance test
       - name: Run Taurus Performance Test
+        timeout-minutes: 120
         shell: bash
         env:
           SELECTED_COLUMN: ${{ steps.select.outputs.column }}
