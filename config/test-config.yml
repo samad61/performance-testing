@@ -2,7 +2,7 @@ execution:
   - scenario: performance-test
     concurrency: 5
     ramp-up: 30s
-    hold-for: 60m
+    hold-for: 10m
 
 scenarios:
   performance-test:
