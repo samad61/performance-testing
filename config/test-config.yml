@@ -1,3 +1,4 @@
+
 execution:
   - scenario: performance-test
     concurrency: 5
@@ -10,10 +11,13 @@ scenarios:
 
 modules:
   jmeter:
+    memory-xmx: 2G
     properties:
       username_column: column1
       PASSWORD: ""
+      log_level.jmeter: WARN
 
 reporting:
   - module: final-stats
   - module: console
+
